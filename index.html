@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MeetApp - Видеоконференции</title>
+    <style>
+        :root {
+            --bg: #1a1a1a;
+            --surface: #2d2d2d;
+            --primary: #4285f4;
+            --text: #ffffff;
+            --secondary: #aaaaaa;
+            --danger: #ea4335;
+            --success: #34a853;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: var(--surface);
+            border-bottom: 1px solid #444;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .room-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .room-id {
+            background: rgba(255,255,255,0.1);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+
+        .copy-btn {
+            background: var(--primary);
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .video-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 10px;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .video-item {
+            background: var(--surface);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 16/9;
+        }
+
+        .video-item video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .user-info {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.7));
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .user-name {
+            font-weight: 500;
+        }
+
+        .user-status {
+            font-size: 0.8rem;
+            color: var(--secondary);
+        }
+
+        .sidebar {
+            width: 350px;
+            background: var(--surface);
+            border-left: 1px solid #444;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #444;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px;
+            text-align: center;
+            background: none;
+            border: none;
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        .tab.active {
+            border-bottom: 2px solid var(--primary);
+        }
+
+        .tab-content {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+        }
+
+        .chat-messages {
+            height: 300px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+        }
+
+        .message-sender {
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            padding: 15px;
+            background: var(--surface);
+            border-top: 1px solid #444;
+        }
+
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            background: #444;
+            color: white;
+        }
+
+        .control-btn.active {
+            background: var(--primary);
+        }
+
+        .control-btn.muted {
+            background: var(--danger);
+        }
+
+        .leave-btn {
+            background: var(--danger);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: var(--surface);
+            border-radius: 10px;
+            padding: 20px;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--text);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .btn {
+            padding: 10px 15px;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .participants-list {
+            list-style: none;
+        }
+
+        .participants-list li {
+            padding: 10px;
+            border-bottom: 1px solid #444;
+        }
+
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--primary);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            z-index: 1001;
+        }
+
+        .invite-link {
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="header">
+            <div class="logo">
+                <span>📹</span>
+                <span>MeetApp</span>
+            </div>
+            <div class="room-info">
+                <div class="room-id" id="roomIdDisplay">Комната: ...</div>
+                <button class="copy-btn" id="copyRoomBtn">Копировать ссылку</button>
+            </div>
+        </div>
+
+        <div class="main">
+            <div class="video-grid" id="videoGrid">
+                <!-- Видео участников будут здесь -->
+            </div>
+
+            <div class="sidebar">
+                <div class="tabs">
+                    <button class="tab active" data-tab="chat">Чат</button>
+                    <button class="tab" data-tab="participants">Участники</button>
+                    <button class="tab" data-tab="invite">Пригласить</button>
+                </div>
+                <div class="tab-content">
+                    <div class="tab-pane active" id="chat-tab">
+                        <div class="chat-messages" id="chatMessages"></div>
+                        <div class="chat-input">
+                            <input type="text" id="chatInput" placeholder="Введите сообщение...">
+                            <button class="btn btn-primary" id="sendMessageBtn">Отпр</button>
+                        </div>
+                    </div>
+                    <div class="tab-pane" id="participants-tab">
+                        <ul class="participants-list" id="participantsList"></ul>
+                    </div>
+                    <div class="tab-pane" id="invite-tab">
+                        <p>Пригласите других участников, отправив им эту ссылку:</p>
+                        <div class="invite-link" id="inviteLink">...</div>
+                        <button class="btn btn-primary" id="copyInviteBtn">Копировать ссылку</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" id="micToggle" title="Микрофон">🎤</button>
+            <button class="control-btn" id="cameraToggle" title="Камера">📹</button>
+            <button class="control-btn" id="screenToggle" title="Поделиться экраном">🖥️</button>
+            <button class="control-btn" id="recordToggle" title="Запись">⏺️</button>
+            <button class="control-btn leave-btn" id="leaveBtn" title="Выйти">📞</button>
+        </div>
+    </div>
+
+    <div class="modal" id="joinModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Присоединиться к встрече</h2>
+                <button class="close-btn">&times;</button>
+            </div>
+            <div class="form-group">
+                <input type="text" id="userNameInput" placeholder="Ваше имя" value="Участник">
+            </div>
+            <div class="form-group">
+                <input type="text" id="roomInput" placeholder="ID комнаты">
+            </div>
+            <button class="btn btn-primary" id="joinBtn">Присоединиться</button>
+            <button class="btn" id="createBtn" style="margin-left:10px;background:#666;color:white">Создать комнату</button>
+        </div>
+    </div>
+
+    <script>
+        // Простое состояние приложения
+        const state = {
+            roomId: null,
+            userName: 'Участник',
+            isAudioMuted: false,
+            isVideoMuted: false,
+            isScreenSharing: false,
+            isRecording: false,
+            localStream: null,
+            peers: {},
+            messages: [],
+            participants: []
+        };
+
+        // Инициализация приложения
+        function init() {
+            setupEventListeners();
+            checkUrlParams();
+            setupTheme();
+        }
+
+        // Настройка обработчиков событий
+        function setupEventListeners() {
+            // Кнопки управления
+            document.getElementById('micToggle').addEventListener('click', toggleAudio);
+            document.getElementById('cameraToggle').addEventListener('click', toggleVideo);
+            document.getElementById('screenToggle').addEventListener('click', toggleScreenShare);
+            document.getElementById('recordToggle').addEventListener('click', toggleRecording);
+            document.getElementById('leaveBtn').addEventListener('click', leaveCall);
+
+            // Чат
+            document.getElementById('sendMessageBtn').addEventListener('click', sendMessage);
+            document.getElementById('chatInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') sendMessage();
+            });
+
+            // Модальное окно
+            document.getElementById('joinBtn').addEventListener('click', joinRoom);
+            document.getElementById('createBtn').addEventListener('click', createRoom);
+            document.querySelector('#joinModal .close-btn').addEventListener('click', () => {
+                document.getElementById('joinModal').style.display = 'none';
+            });
+
+            // Вкладки
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabName = tab.getAttribute('data-tab');
+                    switchTab(tabName);
+                });
+            });
+
+            // Копирование ссылки
+            document.getElementById('copyRoomBtn').addEventListener('click', copyRoomLink);
+            document.getElementById('copyInviteBtn').addEventListener('click', copyInviteLink);
+        }
+
+        // Проверка параметров URL
+        function checkUrlParams() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const roomId = urlParams.get('room');
+            
+            if (roomId) {
+                document.getElementById('roomInput').value = roomId;
+                document.getElementById('joinModal').style.display = 'flex';
+            } else {
+                setTimeout(() => {
+                    document.getElementById('joinModal').style.display = 'flex';
+                }, 500);
+            }
+        }
+
+        // Настройка темы
+        function setupTheme() {
+            // Простая тёмная тема по умолчанию
+            document.documentElement.style.setProperty('--bg', '#1a1a1a');
+            document.documentElement.style.setProperty('--surface', '#2d2d2d');
+        }
+
+        // Переключение вкладок
+        function switchTab(tabName) {
+            // Скрыть все вкладки
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+            
+            // Показать выбранную вкладку
+            document.querySelector(`.tab[data-tab="${tabName}"]`).classList.add('active');
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+        }
+
+        // Создание комнаты
+        function createRoom() {
+            const roomId = generateRoomId();
+            document.getElementById('roomInput').value = roomId;
+            joinRoom();
+        }
+
+        // Присоединение к комнате
+        async function joinRoom() {
+            const roomId = document.getElementById('roomInput').value;
+            const userName = document.getElementById('userNameInput').value;
+            
+            if (!roomId || !userName) {
+                showNotification('Введите имя и ID комнаты');
+                return;
+            }
+            
+            state.roomId = roomId;
+            state.userName = userName;
+            
+            // Обновляем интерфейс
+            document.getElementById('roomIdDisplay').textContent = `Комната: ${roomId}`;
+            document.getElementById('inviteLink').textContent = window.location.href.split('?')[0] + `?room=${roomId}`;
+            
+            // Скрываем модальное окно
+            document.getElementById('joinModal').style.display = 'none';
+            
+            // Обновляем URL
+            window.history.replaceState({}, '', `?room=${roomId}`);
+            
+            // Инициализируем медиа
+            await initMedia();
+            
+            // Подключаемся к сигнальному каналу
+            connectToSignaling();
+            
+            // Добавляем локального участника
+            addParticipant('local', userName, true);
+            
+            showNotification(`Вы присоединились к комнате ${roomId}`);
+        }
+
+        // Генерация ID комнаты
+        function generateRoomId() {
+            return Math.random().toString(36).substring(2, 8).toUpperCase();
+        }
+
+        // Инициализация медиа
+        async function initMedia() {
+            try {
+                state.localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+                
+                // Создаем элемент видео
+                const videoElement = document.createElement('video');
+                videoElement.srcObject = state.localStream;
+                videoElement.autoplay = true;
+                videoElement.muted = true;
+                
+                // Добавляем в сетку
+                addVideoElement('local', videoElement, state.userName);
+                
+            } catch (error) {
+                console.error('Ошибка доступа к медиа:', error);
+                showNotification('Не удалось получить доступ к камере/микрофону');
+            }
+        }
+
+        // Добавление элемента видео
+        function addVideoElement(id, videoElement, userName) {
+            const videoGrid = document.getElementById('videoGrid');
+            
+            const videoItem = document.createElement('div');
+            videoItem.className = 'video-item';
+            videoItem.setAttribute('data-id', id);
+            
+            const userInfo = document.createElement('div');
+            userInfo.className = 'user-info';
+            
+            const userNameEl = document.createElement('div');
+            userNameEl.className = 'user-name';
+            userNameEl.textContent = userName;
+            
+            const userStatus = document.createElement('div');
+            userStatus.className = 'user-status';
+            userStatus.textContent = 'online';
+            
+            userInfo.appendChild(userNameEl);
+            userInfo.appendChild(userStatus);
+            
+            videoItem.appendChild(videoElement);
+            videoItem.appendChild(userInfo);
+            
+            videoGrid.appendChild(videoItem);
+        }
+
+        // Добавление участника
+        function addParticipant(id, name, isLocal = false) {
+            state.participants.push({ id, name, isLocal });
+            updateParticipantsList();
+        }
+
+        // Обновление списка участников
+        function updateParticipantsList() {
+            const list = document.getElementById('participantsList');
+            list.innerHTML = '';
+            
+            state.participants.forEach(participant => {
+                const li = document.createElement('li');
+                li.textContent = participant.name + (participant.isLocal ? ' (Вы)' : '');
+                list.appendChild(li);
+            });
+        }
+
+        // Подключение к сигнальному каналу
+        function connectToSignaling() {
+            // Используем BroadcastChannel для локального сигналинга
+            window.signalingChannel = new BroadcastChannel(`meet-${state.roomId}`);
+            
+            window.signalingChannel.addEventListener('message', (event) => {
+                const data = event.data;
+                
+                if (data.type === 'join') {
+                    // Новый участник
+                    handleNewParticipant(data.userId, data.userName);
+                } else if (data.type === 'chat') {
+                    // Сообщение чата
+                    addMessage(data.message, data.userName);
+                }
+            });
+            
+            // Сообщаем о своем присоединении
+            window.signalingChannel.postMessage({
+                type: 'join',
+                userId: 'user-' + Date.now(),
+                userName: state.userName
+            });
+        }
+
+        // Обработка нового участника
+        function handleNewParticipant(userId, userName) {
+            // Создаем элемент видео для удаленного участника
+            const videoElement = document.createElement('video');
+            videoElement.autoplay = true;
+            
+            // Добавляем в интерфейс
+            addVideoElement(userId, videoElement, userName);
+            addParticipant(userId, userName);
+            
+            showNotification(`${userName} присоединился к встрече`);
+        }
+
+        // Переключение аудио
+        function toggleAudio() {
+            if (state.localStream) {
+                const audioTracks = state.localStream.getAudioTracks();
+                if (audioTracks.length > 0) {
+                    state.isAudioMuted = !state.isAudioMuted;
+                    audioTracks.forEach(track => {
+                        track.enabled = !state.isAudioMuted;
+                    });
+                    
+                    // Обновляем кнопку
+                    const btn = document.getElementById('micToggle');
+                    if (state.isAudioMuted) {
+                        btn.classList.add('muted');
+                    } else {
+                        btn.classList.remove('muted');
+                    }
+                }
+            }
+        }
+
+        // Переключение видео
+        function toggleVideo() {
+            if (state.localStream) {
+                const videoTracks = state.localStream.getVideoTracks();
+                if (videoTracks.length > 0) {
+                    state.isVideoMuted = !state.isVideoMuted;
+                    videoTracks.forEach(track => {
+                        track.enabled = !state.isVideoMuted;
+                    });
+                    
+                    // Обновляем кнопку
+                    const btn = document.getElementById('cameraToggle');
+                    if (state.isVideoMuted) {
+                        btn.classList.add('muted');
+                    } else {
+                        btn.classList.remove('muted');
+                    }
+                }
+            }
+        }
+
+        // Переключение демонстрации экрана
+        async function toggleScreenShare() {
+            if (!state.isScreenSharing) {
+                try {
+                    const screenStream = await navigator.mediaDevices.getDisplayMedia({
+                        video: true
+                    });
+                    
+                    // Заменяем видеотрек
+                    const videoTrack = screenStream.getVideoTracks()[0];
+                    const sender = getVideoSender();
+                    if (sender) {
+                        sender.replaceTrack(videoTrack);
+                    }
+                    
+                    state.isScreenSharing = true;
+                    document.getElementById('screenToggle').classList.add('active');
+                    
+                    // Обработчик завершения демонстрации
+                    videoTrack.onended = () => {
+                        toggleScreenShare();
+                    };
+                    
+                } catch (error) {
+                    console.error('Ошибка демонстрации экрана:', error);
+                }
+            } else {
+                // Возвращаем обычную камеру
+                if (state.localStream) {
+                    const videoTrack = state.localStream.getVideoTracks()[0];
+                    const sender = getVideoSender();
+                    if (sender) {
+                        sender.replaceTrack(videoTrack);
+                    }
+                }
+                
+                state.isScreenSharing = false;
+                document.getElementById('screenToggle').classList.remove('active');
+            }
+        }
+
+        // Получение видеосендера (упрощенная версия)
+        function getVideoSender() {
+            // В реальном приложении здесь был бы код для получения видеосендера из peer connection
+            return null;
+        }
+
+        // Переключение записи
+        function toggleRecording() {
+            state.isRecording = !state.isRecording;
+            
+            const btn = document.getElementById('recordToggle');
+            if (state.isRecording) {
+                btn.classList.add('active');
+                showNotification('Запись начата');
+            } else {
+                btn.classList.remove('active');
+                showNotification('Запись остановлена');
+            }
+        }
+
+        // Отправка сообщения
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            
+            if (message) {
+                // Добавляем в интерфейс
+                addMessage(message, state.userName);
+                
+                // Отправляем через сигнальный канал
+                if (window.signalingChannel) {
+                    window.signalingChannel.postMessage({
+                        type: 'chat',
+                        message: message,
+                        userName: state.userName
+                    });
+                }
+                
+                // Очищаем поле ввода
+                input.value = '';
+            }
+        }
+
+        // Добавление сообщения в чат
+        function addMessage(message, userName) {
+            const messagesContainer = document.getElementById('chatMessages');
+            
+            const messageEl = document.createElement('div');
+            messageEl.className = 'message';
+            
+            const senderEl = document.createElement('div');
+            senderEl.className = 'message-sender';
+            senderEl.textContent = userName;
+            
+            const textEl = document.createElement('div');
+            textEl.textContent = message;
+            
+            messageEl.appendChild(senderEl);
+            messageEl.appendChild(textEl);
+            
+            messagesContainer.appendChild(messageEl);
+            
+            // Прокручиваем вниз
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // Копирование ссылки на комнату
+        function copyRoomLink() {
+            const url = window.location.href;
+            copyToClipboard(url);
+            showNotification('Ссылка скопирована');
+        }
+
+        // Копирование пригласительной ссылки
+        function copyInviteLink() {
+            const link = document.getElementById('inviteLink').textContent;
+            copyToClipboard(link);
+            showNotification('Ссылка скопирована');
+        }
+
+        // Копирование текста в буфер обмена
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).catch(() => {
+                // Fallback для старых браузеров
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+            });
+        }
+
+        // Покинуть встречу
+        function leaveCall() {
+            // Останавливаем медиапотоки
+            if (state.localStream) {
+                state.localStream.getTracks().forEach(track => track.stop());
+            }
+            
+            // Закрываем сигнальный канал
+            if (window.signalingChannel) {
+                window.signalingChannel.close();
+            }
+            
+            // Очищаем состояние
+            state.peers = {};
+            state.participants = [];
+            state.messages = [];
+            state.roomId = null;
+            
+            // Очищаем интерфейс
+            document.getElementById('videoGrid').innerHTML = '';
+            document.getElementById('chatMessages').innerHTML = '';
+            document.getElementById('participantsList').innerHTML = '';
+            
+            // Показываем модальное окно присоединения
+            document.getElementById('joinModal').style.display = 'flex';
+            
+            showNotification('Вы вышли из встречи');
+        }
+
+        // Показать уведомление
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                document.body.removeChild(notification);
+            }, 3000);
+        }
+
+        // Инициализация приложения
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
